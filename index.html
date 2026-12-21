@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gmina Karczew – interaktywna mapa</title>
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:title" content="Gmina Karczew – interaktywna mapa">
+<meta property="og:url" content="https://bartosztosz.github.io/Mapa_Karczew/">
+<meta property="og:image" content="https://bartosztosz.github.io/Mapa_Karczew/podglad-mapy.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Mapa gminy Karczew z miejscowościami, lasami, wodą i drogami">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<script defer src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script defer src="granica.js"></script>
+<style>
+  html,body{margin:0;height:100%;font-family:"Segoe UI",Roboto,Arial,sans-serif}
+  #map{position:absolute;inset:0;background:#f4f1e8}
+  .panel{position:absolute;top:14px;left:14px;z-index:5;background:rgba(251,249,241,.96);
+    border:1px solid #d5d4c5;border-radius:12px;padding:13px 16px;max-width:280px;
+    box-shadow:0 6px 24px rgba(0,0,0,.14)}
+  .panel h1{font-family:Georgia,serif;font-size:19px;margin:0 0 2px;color:#1e3932}
+  .panel .sub{font-size:11.5px;color:#4b6158;margin:0 0 10px;line-height:1.45}
+  .row{display:flex;align-items:center;gap:8px;font-size:13px;color:#223c34;margin:6px 0}
+  .row input{accent-color:#24534b;width:15px;height:15px}
+  .allnone{display:flex;gap:8px;margin:0 0 8px}
+  .allnone button{flex:1;font:600 12px/1.3 "Segoe UI",Roboto,Arial,sans-serif;color:#24534b;background:#e7ede2;
+    border:1px solid #c6d3c3;border-radius:7px;padding:6px 8px;cursor:pointer}
+  .allnone button:hover{background:#dce7dc}
+  .subrow{margin:1px 0 6px 24px;display:flex;flex-wrap:wrap;gap:3px 12px;font-size:12px;color:#223c34}
+  .subrow label{display:flex;align-items:center;gap:5px;cursor:pointer}
+  .subrow input{accent-color:#24534b;width:13px;height:13px}
+  .subrow.off{opacity:.4;pointer-events:none}
+  .grp{border-top:1px solid #e1ded1;margin-top:9px;padding-top:4px}
+  .grp:first-of-type{border-top:0;margin-top:2px;padding-top:0}
+  .leg{font-size:11.5px;color:#223c34;margin:9px 0 0;border-top:1px solid #e1ded1;padding-top:8px}
+  .leg-title{margin:0 0 5px;font:700 13px/1.3 "Segoe UI",Roboto,Arial,sans-serif}
+  .legrow{display:flex;align-items:center;margin:3px 0}
+  .legswatches{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px}
+  .legswatches .li{display:inline-flex;align-items:center;white-space:nowrap}
+  .leg .d{display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid #fff;
+    flex:none;margin-right:6px}
+  .leg .city{background:#24534b;border-radius:3px} .leg .vil{background:#fff;border:1.5px solid #203d35}
+  .leg .sw{display:inline-block;width:14px;height:10px;vertical-align:-1px;margin-right:4px;border-radius:2px}
+  .leg .sw.water{background:#9bbfcb;border:1px solid #3f7b90}
+  .leg .sw.wet{background:#97b6bd;border:1px dashed #567e86}
+  .leg .sw.forest{background:#a5bfa2;border:1px solid #78977c}
+  .leg .sw.bldg{background:#a7737d;border:1px solid #754550}
+  .leg .sw.road{background:#a26840}
+  .leg .sw.town-outline{background:#e2d7e1;border:2px solid #5b3e69;margin-right:6px}
+  .leg .sw.pole{background:#dcc696;border:1px solid #ae9260}
+  .leg .sw.laka{background:#d8e6cb;border:1px solid #b8c8a9}
+  .leg .sw.sad{background:#d1ddc2;border:1px solid #aebd9c}
+  .leg .sw.zar{background:#d2d9c4;border:1px solid #a6ae97}
+  .leg .sw.res{background:#d4e0ce;border:1px dashed #456c51}
+  .leg .sw.rail{background:repeating-linear-gradient(90deg,#45534e 0 3px,#f4f1e8 3px 6px)}
+  .panel-toggle{display:none}
+  @media (max-width:767px), (max-width:950px) and (max-height:500px){
+    body{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh}
+    #map{position:relative;inset:auto;min-width:0;min-height:0}
+    .panel{position:static;max-width:none;padding:0;border:0;border-top:1px solid #d5d4c5;
+      border-radius:0;box-shadow:none;background:#fbf9f1}
+    .panel-toggle{display:block;width:100%;min-height:44px;padding:8px 16px;border:0;
+      background:#fbf9f1;color:#24534b;font:600 14px/1.3 "Segoe UI",Roboto,Arial,sans-serif;cursor:pointer}
+    .panel-toggle:focus-visible{outline-offset:-3px}
+    .panel-content{max-height:35vh;max-height:35dvh;overflow-y:auto;overscroll-behavior:contain;
+      padding:0 16px 13px}
+    .panel-toggle[aria-expanded="false"] + .panel-content{display:none}
+  }
+  #fallback{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  #fallback[hidden]{display:none}
+  .town-chip{padding:1px 4px;background:#24534b;color:#fff;border:1px solid #183b34;border-radius:3px;
+    font:700 12px/1.2 "Open Sans","Segoe UI",Roboto,Arial,sans-serif;pointer-events:none;white-space:nowrap;z-index:2}
+  .town-chip[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="map" aria-label="Mapa gminy Karczew"><img id="fallback" src="podglad-mapy.png" alt="Mapa gminy Karczew"></div>
+<div class="panel">
+  <button class="panel-toggle" type="button" aria-expanded="false" aria-controls="panel-content">Ustawienia mapy i legenda ▴</button>
+  <div class="panel-content" id="panel-content">
+    <h1>Gmina Karczew</h1>
+    <p class="sub">Interaktywna mapa miejscowości, dróg, kolei i krajobrazu gminy.</p>
+    <div class="allnone"><button id="allOn">Pokaż wszystko</button><button id="allOff">Pusta mapa</button></div>
+    <div class="grp">
+      <div class="row"><input type="checkbox" id="troads" checked><label for="troads">Drogi</label></div>
+      <div class="subrow" id="roadcats">
+        <label><input type="checkbox" data-cat="glowne" checked> główne</label>
+        <label><input type="checkbox" data-cat="powiatowe" checked> powiatowe</label>
+        <label><input type="checkbox" data-cat="lokalne" checked> lokalne</label>
+        <label><input type="checkbox" data-cat="dojazdowe" checked> dojazdowe</label>
+        <label><input type="checkbox" data-cat="polne" checked> polne</label>
+      </div>
+      <div class="row"><input type="checkbox" id="tbldg" checked><label for="tbldg">Zabudowania</label></div>
+      <div class="row"><input type="checkbox" id="trail" checked><label for="trail">Kolej</label></div>
+      <div class="row"><input type="checkbox" id="twater" checked><label for="twater">Woda (rzeki, jeziora, bagna)</label></div>
+      <div class="row"><input type="checkbox" id="tforest" checked><label for="tforest">Lasy</label></div>
+      <div class="row"><input type="checkbox" id="tland" checked aria-controls="landcats"><label for="tland">Pokrycie terenu</label></div>
+      <div class="subrow" id="landcats" role="group" aria-label="Kategorie pokrycia terenu">
+        <label><input type="checkbox" data-lc="farmland" checked> pola</label>
+        <label><input type="checkbox" data-lc="meadow" checked> łąki</label>
+        <label><input type="checkbox" data-lc="orchard" checked> sady</label>
+        <label><input type="checkbox" data-lc="scrub" checked> zarośla</label>
+      </div>
+      <div class="row"><input type="checkbox" id="treserve" checked><label for="treserve">Rezerwaty przyrody</label></div>
+    </div>
+    <div class="grp">
+      <div class="row"><input type="checkbox" id="tnames" checked><label for="tnames">Nazwy miejscowości</label></div>
+      <div class="row"><input type="checkbox" id="ttown" checked><label for="ttown">Obszar miasta</label></div>
+    </div>
+    <div class="grp">
+      <div class="row"><input type="checkbox" id="thill" checked><label for="thill">Cieniowanie terenu</label></div>
+    </div>
+    <div class="leg">
+      <h2 class="leg-title">Legenda</h2>
+      <div class="legrow"><span class="d city"></span>Karczew (miasto)</div>
+      <div class="legrow"><span class="sw town-outline"></span>Obszar miasta</div>
+      <div class="legrow"><span class="d vil"></span>wieś</div>
+      <div class="legswatches">
+        <span class="li"><span class="sw water"></span>rzeki i jeziora</span>
+        <span class="li"><span class="sw wet"></span>bagno</span>
+        <span class="li"><span class="sw forest"></span>las</span>
+        <span class="li"><span class="sw bldg"></span>zabudowa</span>
+        <span class="li"><span class="sw road"></span>drogi</span>
+        <span class="li"><span class="sw pole"></span>pole</span>
+        <span class="li"><span class="sw laka"></span>łąka</span>
+        <span class="li"><span class="sw sad"></span>sad</span>
+        <span class="li"><span class="sw zar"></span>zarośla</span>
+        <span class="li"><span class="sw res"></span>rezerwat</span>
+        <span class="li"><span class="sw rail"></span>kolej</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded",()=>{
+  const panelToggle=document.querySelector(".panel-toggle");
+  panelToggle.addEventListener("click",()=>{
+    const expanded=panelToggle.getAttribute("aria-expanded")==="true";
+    panelToggle.setAttribute("aria-expanded",String(!expanded));
+    panelToggle.textContent=expanded?"Ustawienia mapy i legenda ▴":"Ustawienia mapy i legenda ▾";
+  });
+  const G=window.KARCZEW;
+  if(!G || !window.maplibregl) return;
+  const polygons=G.geometry.type==="Polygon"?[G.geometry.coordinates]:G.geometry.coordinates;
+  const bounds=new maplibregl.LngLatBounds();
+  for(const polygon of polygons)for(const ring of polygon)for(const point of ring)bounds.extend(point);
+  const INITIAL_PADDING=64;
+  const min=bounds.getSouthWest(),max=bounds.getNorthEast(), pad=1;
+  const frame=[[min.lng-pad,min.lat-pad],[max.lng+pad,min.lat-pad],[max.lng+pad,max.lat+pad],[min.lng-pad,max.lat+pad],[min.lng-pad,min.lat-pad]];
+  const mask={type:"Feature",geometry:{type:"MultiPolygon",coordinates:[[frame,...polygons.map(p=>p[0])],...polygons.flatMap(p=>p.slice(1).map(r=>[r]))]}};
+  const empty={type:"FeatureCollection",features:[]};
+  const osm='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+  const layerFile=(name)=>({type:"geojson",data:name+".geojson",attribution:osm});
+  let map;
+  try {
+    map=new maplibregl.Map({container:"map",bounds,fitBoundsOptions:{padding:INITIAL_PADDING},
+      maxZoom:17,renderWorldCopies:false,
+      style:{
+        version:8,
+        glyphs:"https://fonts.openmaptiles.org/{fontstack}/{range}.pbf",
+        sources:{
+          dem:{type:"raster-dem",tileSize:256,encoding:"terrarium",maxzoom:13,
+            tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+            attribution:'<a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles on AWS</a>'},
+          mask:{type:"geojson",data:mask},
+          landcover:layerFile("pokrycie"),
+          forest:layerFile("lasy"),
+          builtup:layerFile("zabudowa"),
+          bldg:{type:"geojson",data:empty,attribution:osm},
+          rivers:layerFile("cieki"),
+          lakes:layerFile("zbiorniki"),
+          wetlands:layerFile("mokradla"),
+          riverLabels:layerFile("nazwy-ciekow"),
+          reserve:layerFile("rezerwaty"),
+          rail:layerFile("kolej"),
+          outer:{type:"geojson",data:G,attribution:'<a href="https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/">PRG / GUGiK</a>'},
+          roads:{type:"geojson",data:"drogi.geojson",attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'},
+          pts:{type:"geojson",data:"miejscowosci.geojson",attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'},
+          town:{type:"geojson",data:"miasto.geojson",attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}
+        },
+        layers:[
+          {id:"bg",type:"background",paint:{"background-color":"#f4f1e8"}},
+          {id:"obszar",type:"fill",source:"outer",paint:{"fill-color":"#eae8db"}},
+          {id:"landcover-fill",type:"fill",source:"landcover",
+        paint:{"fill-color":["match",["get","lc"],"farmland","#dcc696","meadow","#d8e6cb",
+                 "orchard","#d1ddc2","farmyard","#dfd4bf","scrub","#d2d9c4","#e6e3d4"],
+               "fill-opacity":1}},
+          {id:"hill",type:"hillshade",source:"dem",layout:{visibility:"none"},
+        paint:{"hillshade-exaggeration":1}},
+          {id:"forest-fill",type:"fill",source:"forest",
+        paint:{"fill-color":"#759e7a","fill-opacity":.6}},
+          {id:"reserve-fill",type:"fill",source:"reserve",
+        paint:{"fill-color":"#4c7555","fill-opacity":.12}},
+          {id:"reserve-line",type:"line",source:"reserve",
+        paint:{"line-color":"#456c51","line-width":1.6,"line-dasharray":[3,2]}},
+          {id:"builtup-fill",type:"fill",source:"builtup",maxzoom:12.5,
+        paint:{"fill-color":"#9b616c","fill-opacity":.85}},
+          {id:"wetland-fill",type:"fill",source:"wetlands",
+        paint:{"fill-color":"#97b6bd","fill-opacity":.55}},
+          {id:"wetland-line",type:"line",source:"wetlands",
+        paint:{"line-color":"#567e86","line-width":1,"line-dasharray":[2,1.5]}},
+          {id:"lakes-fill",type:"fill",source:"lakes",paint:{"fill-color":"#9bbfcb"}},
+          {id:"lakes-line",type:"line",source:"lakes",paint:{"line-color":"#3f7b90","line-width":.8}},
+          {id:"rivers-line",type:"line",source:"rivers",
+        paint:{"line-color":["match",["get","ww"],"ditch","#9db9bf","drain","#9db9bf","#3f7b90"],
+               "line-width":["match",["get","ww"],"river",2.2,"canal",1.8,"stream",1.1,"drain",.7,"ditch",.6,.9]}},
+          {id:"roads-line",type:"line",source:"roads",layout:{"line-cap":"round","line-join":"round"},
+        paint:{"line-color":["match",["get","hw"],
+                  "motorway","#a26840","trunk","#a26840","primary","#a26840","secondary","#a26840","tertiary","#bc8a61",
+                  "track","#d7cdb8","service","#c9af93","#bfa487"],
+               "line-width":["interpolate",["linear"],["zoom"],
+                  9,["match",["get","hw"],"motorway",1.6,"trunk",1.6,"primary",1.6,"secondary",1.3,"tertiary",1.0,
+                       "unclassified",.7,"residential",.6,"service",.4,"track",.4,.6],
+                  14,["match",["get","hw"],"motorway",5,"trunk",5,"primary",5,"secondary",4,"tertiary",3,
+                       "unclassified",2,"residential",1.8,"service",1.2,"track",1,1.6]]}},
+          {id:"roads-local",minzoom:11.9,type:"line",source:"roads",layout:{"line-cap":"round","line-join":"round"},
+        paint:{"line-color":["match",["get","hw"],
+                  "motorway","#a26840","trunk","#a26840","primary","#a26840","secondary","#a26840","tertiary","#bc8a61",
+                  "track","#d7cdb8","service","#c9af93","#bfa487"],
+               "line-width":["interpolate",["linear"],["zoom"],
+                  9,["match",["get","hw"],"motorway",1.6,"trunk",1.6,"primary",1.6,"secondary",1.3,"tertiary",1.0,
+                       "unclassified",.7,"residential",.6,"service",.4,"track",.4,.6],
+                  14,["match",["get","hw"],"motorway",5,"trunk",5,"primary",5,"secondary",4,"tertiary",3,
+                       "unclassified",2,"residential",1.8,"service",1.2,"track",1,1.6]]}},
+          {id:"rail-base",type:"line",source:"rail",
+        paint:{"line-color":"#45534e","line-width":["interpolate",["linear"],["zoom"],9,1,14,2.4]}},
+      {id:"rail-dash",type:"line",source:"rail",
+        paint:{"line-color":"#f4f1e8","line-width":["interpolate",["linear"],["zoom"],9,.5,14,1.3],
+               "line-dasharray":[3,3]}},
+          {id:"bldg-fill",type:"fill",source:"bldg",minzoom:12.5,
+        paint:{"fill-color":"#9b616c","fill-opacity":.9}},
+          {id:"bldg-line",type:"line",source:"bldg",minzoom:13.5,
+        paint:{"line-color":"#754550","line-width":.5}},
+          {id:"mask",type:"fill",source:"mask",paint:{"fill-color":"#f4f1e8","fill-opacity":1}},
+          {id:"outer-line",type:"line",source:"outer",
+        paint:{"line-color":"#617b65","line-width":1.1,"line-opacity":.75}},
+          {id:"town-fill",type:"fill",source:"town",paint:{"fill-color":"#876b93","fill-opacity":.14}},
+          {id:"town-line",type:"line",source:"town",layout:{"line-join":"round"},paint:{"line-color":"#5b3e69","line-width":2.5}},
+          {id:"pts-circle",type:"circle",source:"pts",filter:["<",["get","rank"],2],
+        paint:{"circle-radius":["case",["==",["get","town"],1],4.5,3],
+               "circle-color":["case",["==",["get","town"],1],"#24534b","#ffffff"],
+               "circle-stroke-color":["case",["==",["get","town"],1],"#ffffff","#203d35"],
+               "circle-stroke-width":["case",["==",["get","town"],1],1.5,1.2]}},
+          {id:"river-label-main",type:"symbol",source:"riverLabels",minzoom:9,
+        filter:["==",["get","main"],1],layout:{"symbol-placement":"line-center","text-field":["get","name"],"text-font":["Open Sans Italic"],"text-rotation-alignment":"map","text-keep-upright":true,"text-max-angle":42,"text-letter-spacing":0.025,"text-offset":[0,-0.65],"text-size":["interpolate",["linear"],["zoom"],9,11,14,15]},
+        paint:{"text-color":"#2d6377","text-halo-color":"#f4f1e8","text-halo-width":1.2}},
+          {id:"river-label-tributary",type:"symbol",source:"riverLabels",minzoom:12.4,
+        filter:["==",["get","main"],0],layout:{"symbol-placement":"line-center","text-field":["get","name"],"text-font":["Open Sans Italic"],"text-rotation-alignment":"map","text-keep-upright":true,"text-max-angle":42,"text-letter-spacing":0.025,"text-offset":[0,-0.65],"text-size":12},
+        paint:{"text-color":"#2d6377","text-halo-color":"#f4f1e8","text-halo-width":1.1}},
+          {id:"pts-label-village",type:"symbol",source:"pts",minzoom:14,
+        filter:["==",["get","rank"],1],
+        layout:{"text-field":["get","name"],"text-font":["Open Sans Bold"],"text-size":["interpolate",["linear"],["zoom"],9,11,11,12,13,14,15,17,17,19],
+                "text-variable-anchor":["top","bottom","left","right"],"text-radial-offset":0.8,
+                "text-justify":"auto","icon-image":"labelbg","icon-text-fit":"both",
+                "icon-text-fit-padding":[0,2,0,2]},
+        paint:{"text-color":"#203d35","text-halo-color":"#ffffff","text-halo-width":0.6}}
+        ]
+      }
+    });
+  }catch(e){return;}
+  window.map=map;
+  map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right");
+  map.addControl(new maplibregl.ScaleControl({unit:"metric"}),"bottom-right");
+  new ResizeObserver(()=>map.resize()).observe(map.getContainer());
+function chip(fill,stroke){
+  const s=48, lw=2, r=5, p=lw/2, c=document.createElement("canvas");
+  c.width=c.height=s; const ctx=c.getContext("2d");
+  ctx.beginPath(); ctx.roundRect(p,p,s-lw,s-lw,r);
+  ctx.fillStyle=fill; ctx.fill(); ctx.lineWidth=lw; ctx.strokeStyle=stroke; ctx.stroke();
+  const im=ctx.getImageData(0,0,s,s);
+  return {width:s,height:s,data:new Uint8Array(im.data.buffer)};
+}
+const CHIP_OPT={pixelRatio:2,stretchX:[[8,40]],stretchY:[[8,40]],content:[8,8,40,40]};
+function addLabelBgs(){
+  if(!map.hasImage("labelbg"))      map.addImage("labelbg",     chip("#ffffff","#203d35"),CHIP_OPT);
+  if(!map.hasImage("labelbg-town")) map.addImage("labelbg-town",chip("#24534b","#183b34"),CHIP_OPT);
+}
+map.on("styleimagemissing",addLabelBgs);
+
+
+  map.on("load",()=>{
+    document.getElementById("fallback").hidden=true;
+    addLabelBgs();
+    const townChip=document.createElement("span");
+    townChip.className="town-chip";
+    townChip.textContent="Karczew";
+    new maplibregl.Marker({element:townChip,anchor:"top",offset:[0,8]})
+      .setLngLat([21.250807,52.07828]).addTo(map);
+    function resizeTownLabel(){
+      const zoom=map.getZoom();
+      townChip.style.fontSize=Math.min(19,12+Math.max(0,zoom-12)*1.4)+"px";
+    }
+    resizeTownLabel();
+    map.on("zoom",resizeTownLabel);
+    function tune(){
+      const overview=map.cameraForBounds(bounds,{padding:INITIAL_PADDING});
+      if(!overview) return;
+      const village=Math.min(map.getMaxZoom()-.05,overview.zoom+.65);
+      map.setLayerZoomRange("pts-label-village",village,24);
+      map.setLayerZoomRange("roads-local",Math.min(map.getMaxZoom()-.05,Math.max(11.9,village)),24);
+    }
+    tune();
+    map.on("resize",tune);
+    const CATS={glowne:["motorway","trunk","primary","secondary"],powiatowe:["tertiary"],
+      lokalne:["unclassified","residential","living_street","local"],dojazdowe:["service"],polne:["track"]};
+    const roadcats=document.getElementById("roadcats");
+    const roadMaster=document.getElementById("troads");
+    const checks=[...roadcats.querySelectorAll("input[data-cat]")];
+    const names=document.getElementById("tnames");
+    const town=document.getElementById("ttown");
+    const layerToggles={
+      tbldg:["builtup-fill","bldg-fill","bldg-line"],
+      twater:["wetland-fill","wetland-line","lakes-fill","lakes-line","rivers-line","river-label-main","river-label-tributary"],
+      trail:["rail-base","rail-dash"], tforest:["forest-fill"], treserve:["reserve-fill","reserve-line"], thill:["hill"]
+    };
+    const landMaster=document.getElementById("tland");
+    const landCats=document.getElementById("landcats");
+    const landInputs=[...landCats.querySelectorAll("input[data-lc]")];
+    let requestedBuildings=false;
+    function loadBuildings(){
+      if(requestedBuildings||map.getZoom()<12.4||!document.getElementById("tbldg").checked)return;
+      requestedBuildings=true;
+      Promise.all(["budynki-1.geojson.gz", "budynki-2.geojson.gz", "budynki-3.geojson.gz", "budynki-4.geojson.gz", "budynki-5.geojson.gz"].map(url=>fetch(url).then(r=>{
+        if(!r.ok)throw Error("HTTP "+r.status+" dla "+url);
+        return new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).json();
+      }))).then(parts=>map.getSource("bldg").setData({
+        type:"FeatureCollection",features:parts.flatMap(p=>p.features)
+      })).catch(err=>{requestedBuildings=false;console.warn(err);});
+    }
+    map.on("zoomend",loadBuildings);
+    function apply(){
+      const enabled=roadMaster.checked;
+      const types=(local)=>checks.filter(c=>c.checked&&(["lokalne","dojazdowe","polne"].includes(c.dataset.cat)===local)).flatMap(c=>CATS[c.dataset.cat]);
+      for(const [id,isLocal] of [["roads-line",false],["roads-local",true]]){
+        const selected=types(isLocal);
+        map.setLayoutProperty(id,"visibility",enabled&&selected.length?"visible":"none");
+        map.setFilter(id,["in",["get","hw"],["literal",selected]]);
+      }
+      roadcats.classList.toggle("off",!enabled);
+      checks.forEach(c=>c.disabled=!enabled);
+      townChip.hidden=!names.checked;
+      for(const id of ["pts-label-village"]){
+        map.setLayoutProperty(id,"visibility",names.checked?"visible":"none");
+      }
+      if(town)for(const id of ["town-fill","town-line"])map.setLayoutProperty(id,"visibility",town.checked?"visible":"none");
+      for(const [id,layers] of Object.entries(layerToggles)){
+        const visibility=document.getElementById(id).checked?"visible":"none";
+        for(const layer of layers)map.setLayoutProperty(layer,"visibility",visibility);
+      }
+      const selected=landInputs.filter(c=>c.checked).map(c=>c.dataset.lc);
+      landCats.classList.toggle("off",!landMaster.checked);
+      landInputs.forEach(c=>c.disabled=!landMaster.checked);
+      map.setLayoutProperty("landcover-fill","visibility",landMaster.checked&&selected.length?"visible":"none");
+      map.setFilter("landcover-fill",["in",["get","lc"],["literal",selected]]);
+      loadBuildings();
+    }
+    const all=[...document.querySelectorAll(".panel input[type=checkbox]")];
+    all.forEach(c=>c.addEventListener("change",apply));
+    const setAll=value=>{all.forEach(c=>c.checked=value);apply();};
+    document.getElementById("allOn").onclick=()=>setAll(true);
+    document.getElementById("allOff").onclick=()=>setAll(false);
+    apply();
+  });
+});
+</script>
+</body>
+</html>
